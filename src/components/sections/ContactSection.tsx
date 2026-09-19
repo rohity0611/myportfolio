@@ -9,7 +9,7 @@ import { profile } from "@/data/profile";
 type SubmissionState = "idle" | "validating" | "sending" | "success" | "error";
 
 export default function ContactSection({ isStandalone = false }: { isStandalone?: boolean }) {
-  const [form, setForm] = useState({ name: "", email: "", subject: "", message: "" });
+  const [form, setForm] = useState({ name: "", email: "", subject: "", message: "", website: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [state, setState] = useState<SubmissionState>("idle");
   const { setCursor } = useCursor();
@@ -42,7 +42,7 @@ export default function ContactSection({ isStandalone = false }: { isStandalone?
 
       if (res.ok) {
         setState("success");
-        setForm({ name: "", email: "", subject: "", message: "" });
+        setForm({ name: "", email: "", subject: "", message: "", website: "" });
         setTimeout(() => setState("idle"), 4000);
       } else {
         setState("error");
@@ -173,6 +173,29 @@ export default function ContactSection({ isStandalone = false }: { isStandalone?
                     {errors.message && (
                       <span className="text-[10px] text-[#f87171]">{errors.message}</span>
                     )}
+                  </div>
+
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      position: "absolute",
+                      left: "-9999px",
+                      opacity: 0,
+                      height: 0,
+                      width: 0,
+                      overflow: "hidden",
+                    }}
+                  >
+                    <label htmlFor="website">Leave this empty</label>
+                    <input
+                      id="website"
+                      name="website"
+                      type="text"
+                      tabIndex={-1}
+                      autoComplete="off"
+                      value={form.website}
+                      onChange={(e) => handleChange("website", e.target.value)}
+                    />
                   </div>
 
                   <MagneticButton
