@@ -43,6 +43,9 @@ const securityHeaders: { key: string; value: string }[] = [
 const nextConfig: NextConfig = {
   reactCompiler: true,
   poweredByHeader: false,
+  experimental: {
+    agentUpgrade: "security",
+  },
   headers: async () => [
     {
       source: "/(.*)",
