@@ -75,12 +75,8 @@ export default function HeroContent() {
               <MagneticButton onClick={() => router.push("/projects")} cursorLabel="VIEW WORK">
                 VIEW PROJECTS
               </MagneticButton>
-              <MagneticButton
-                variant="secondary"
-                href="/certificates/Rohit-Yadav-CV.pdf"
-                cursorLabel="RESUME"
-              >
-                DOWNLOAD RESUME
+              <MagneticButton variant="secondary" href="/resume" cursorLabel="RESUME">
+                VIEW RESUME
               </MagneticButton>
             </motion.div>
 

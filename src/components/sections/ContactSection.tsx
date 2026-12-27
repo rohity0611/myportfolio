@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import MagneticButton from "@/components/ui/MagneticButton";
 import { useCursor } from "@/hooks/useCursorContext";
 import { profile } from "@/data/profile";
+import { siteUrl } from "@/lib/site";
 
 type SubmissionState = "idle" | "validating" | "sending" | "success" | "error";
 
@@ -13,6 +14,11 @@ export default function ContactSection({ isStandalone = false }: { isStandalone?
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [state, setState] = useState<SubmissionState>("idle");
   const { setCursor } = useCursor();
+  const formMountedAt = useRef(0);
+
+  useEffect(() => {
+    formMountedAt.current = Date.now();
+  }, []);
 
   const validate = () => {
     const errs: Record<string, string> = {};
@@ -37,7 +43,10 @@ export default function ContactSection({ isStandalone = false }: { isStandalone?
       const res = await fetch("/api/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify({
+          ...form,
+          elapsed: Date.now() - formMountedAt.current,
+        }),
       });
 
       if (res.ok) {
@@ -238,6 +247,12 @@ export default function ContactSection({ isStandalone = false }: { isStandalone?
                 },
                 { label: "LINKEDIN", value: "rohit-yadav", href: profile.linkedin, icon: "◆" },
                 { label: "GITHUB", value: "rohity0611", href: profile.github, icon: "◇" },
+                {
+                  label: "PORTFOLIO",
+                  value: siteUrl.replace(/^https?:\/\//, ""),
+                  href: siteUrl,
+                  icon: "◈",
+                },
               ].map((channel) => (
                 <a
                   key={channel.label}

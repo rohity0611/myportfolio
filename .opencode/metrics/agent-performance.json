@@ -43,12 +43,18 @@
       "lastUsed": "2026-07-23T11:00:00Z"
     },
     "current-session": {
-      "totalTasks": 1061,
-      "successCount": 1061,
-      "failureCount": 0,
-      "avgDuration": 0,
-      "commonFailures": [],
-      "lastUsed": "2026-08-16T16:52:07.600Z"
+      "totalTasks": 1343,
+      "successCount": 1335,
+      "failureCount": 8,
+      "avgDuration": 99,
+      "commonFailures": [
+        "MCP server \"figma\" is not connected or sends no events",
+        "MCP server \"context7\" is not connected or sends no events",
+        "MCP server \"sequential-thinking\" is not connected or sends no events",
+        "MCP server \"gh_grep\" is not connected or sends no events",
+        "MCP server \"semgrep\" is not connected or sends no events"
+      ],
+      "lastUsed": "2026-12-27T07:36:00.912Z"
     }
   }
 }

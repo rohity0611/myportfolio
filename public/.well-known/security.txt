@@ -1,0 +1,5 @@
+Contact: mailto:yadavrohit0660@gmail.com
+Expires: 2027-10-19T00:00:00.000Z
+Preferred-Languages: en
+Canonical: https://myportfolio-mioefmmf9-rohit-612.vercel.app/.well-known/security.txt
+Policy: https://myportfolio-mioefmmf9-rohit-612.vercel.app/

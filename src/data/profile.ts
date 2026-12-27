@@ -10,7 +10,7 @@ export const profile: Profile = {
   phone: "+91 9875607977",
   linkedin: "https://www.linkedin.com/in/rohit-yadav-6560a117/",
   github: "https://github.com/rohity0611",
-  resumeUrl: "/certificates/Rohit-Yadav-CV.pdf",
+  resumeUrl: "/resume",
   location: "Howrah, West Bengal",
 };
 

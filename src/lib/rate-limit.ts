@@ -1,3 +1,5 @@
+import { fixedWindowIncrement, upstashEnabled } from "./upstash";
+
 type RateLimitEntry = { count: number; resetAt: number };
 
 const store = new Map<string, RateLimitEntry>();
@@ -19,10 +21,22 @@ export interface RateLimitConfig {
   maxRequests: number;
 }
 
-export function checkRateLimit(
+export async function checkRateLimit(
   key: string,
   config: RateLimitConfig = { windowMs: 60_000, maxRequests: 5 },
-): { allowed: boolean; remaining: number } {
+): Promise<{ allowed: boolean; remaining: number }> {
+  const windowSeconds = Math.ceil(config.windowMs / 1000);
+
+  if (upstashEnabled()) {
+    const count = await fixedWindowIncrement(`rl:${key}`, windowSeconds);
+    if (count !== null) {
+      return {
+        allowed: count <= config.maxRequests,
+        remaining: Math.max(0, config.maxRequests - count),
+      };
+    }
+  }
+
   cleanup();
   const now = Date.now();
   const entry = store.get(key);

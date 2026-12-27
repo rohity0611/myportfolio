@@ -1,12 +1,20 @@
+import { createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import nodemailer from "nodemailer";
 import { escapeHtml, sanitizeContactFields } from "@/lib/sanitize";
 import { checkRateLimit } from "@/lib/rate-limit";
 
+const MAX_BODY_BYTES = 10 * 1024;
+const MAX_FIELD_LENGTHS = { name: 100, email: 254, subject: 150, message: 5000 };
+const MIN_DWELL_MS = 2_500;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
 const ALLOWED_ORIGINS = [
   process.env.NEXT_PUBLIC_SITE_URL,
   "http://localhost:3000",
+  "http://localhost:3001",
   "https://localhost:3000",
+  "https://localhost:3001",
 ].filter(Boolean);
 
 function getCorsHeaders(request: NextRequest) {
@@ -20,34 +28,117 @@ function getCorsHeaders(request: NextRequest) {
   };
 }
 
+function hashIp(ip: string): string {
+  return createHash("sha256").update(ip).digest("hex").slice(0, 12);
+}
+
+function logSecurityEvent(event: string, ipHash: string, detail?: string) {
+  console.log(
+    JSON.stringify({
+      ts: new Date().toISOString(),
+      event,
+      ipHash,
+      ...(detail ? { detail } : {}),
+    }),
+  );
+}
+
+function ok(corsHeaders: Record<string, string>) {
+  return NextResponse.json(
+    { success: true, message: "Message delivered successfully" },
+    { status: 200, headers: corsHeaders },
+  );
+}
+
 export async function OPTIONS(request: NextRequest) {
-  return NextResponse.json(null, { status: 204, headers: getCorsHeaders(request) });
+  return new NextResponse(null, { status: 204, headers: getCorsHeaders(request) });
 }
 
 export async function POST(request: NextRequest) {
   const corsHeaders = getCorsHeaders(request);
+  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+  const ipHash = hashIp(ip);
+
+  const contentLength = Number(request.headers.get("content-length") ?? 0);
+  if (Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES) {
+    logSecurityEvent("contact_payload_too_large", ipHash, String(contentLength));
+    return NextResponse.json(
+      { success: false, message: "Payload too large" },
+      { status: 413, headers: corsHeaders },
+    );
+  }
+
+  const origin = request.headers.get("origin");
+  if (origin && !ALLOWED_ORIGINS.includes(origin)) {
+    logSecurityEvent("contact_bad_origin", ipHash);
+    return NextResponse.json(
+      { success: false, message: "Forbidden" },
+      { status: 403, headers: corsHeaders },
+    );
+  }
+
+  let body: Record<string, unknown>;
+  try {
+    body = await request.json();
+  } catch {
+    logSecurityEvent("contact_bad_json", ipHash);
+    return NextResponse.json(
+      { success: false, message: "Invalid JSON body" },
+      { status: 400, headers: corsHeaders },
+    );
+  }
 
   try {
-    const body = await request.json();
-
     if (body.website) {
-      return NextResponse.json(
-        { success: true, message: "Message delivered successfully" },
-        { status: 200, headers: corsHeaders },
-      );
+      logSecurityEvent("contact_honeypot", ipHash);
+      return ok(corsHeaders);
     }
 
-    const ip = request.headers.get("x-forwarded-for")?.split(",")[0] ?? "unknown";
-    const { allowed, remaining } = checkRateLimit(`contact:${ip}`, {
+    const elapsed = Number(body.elapsed);
+    if (!Number.isFinite(elapsed) || elapsed < MIN_DWELL_MS) {
+      logSecurityEvent("contact_too_fast", ipHash);
+      return ok(corsHeaders);
+    }
+
+    const perIp = await checkRateLimit(`contact:${ip}`, {
       windowMs: 60_000,
       maxRequests: 5,
     });
-
-    if (!allowed) {
+    if (!perIp.allowed) {
+      logSecurityEvent("contact_rate_limited_ip", ipHash);
       return NextResponse.json(
         { success: false, message: "Too many requests. Please try again later." },
         { status: 429, headers: { ...corsHeaders, "Retry-After": "60" } },
       );
+    }
+
+    const global = await checkRateLimit("contact:global", {
+      windowMs: 3_600_000,
+      maxRequests: 50,
+    });
+    if (!global.allowed) {
+      logSecurityEvent("contact_rate_limited_global", ipHash);
+      return NextResponse.json(
+        { success: false, message: "Too many requests. Please try again later." },
+        { status: 429, headers: { ...corsHeaders, "Retry-After": "3600" } },
+      );
+    }
+
+    const raw = {
+      name: typeof body.name === "string" ? body.name : "",
+      email: typeof body.email === "string" ? body.email : "",
+      subject: typeof body.subject === "string" ? body.subject : "",
+      message: typeof body.message === "string" ? body.message : "",
+    };
+    for (const [field, value] of Object.entries(raw)) {
+      const cap = MAX_FIELD_LENGTHS[field as keyof typeof MAX_FIELD_LENGTHS];
+      if (value.length > cap) {
+        logSecurityEvent("contact_field_too_long", ipHash, field);
+        return NextResponse.json(
+          { success: false, message: `${field} is too long` },
+          { status: 400, headers: corsHeaders },
+        );
+      }
     }
 
     const { name, email, subject, message } = sanitizeContactFields(body);
@@ -59,7 +150,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (!EMAIL_RE.test(email)) {
       return NextResponse.json(
         { success: false, message: "Invalid email address" },
         { status: 400, headers: corsHeaders },
@@ -79,6 +170,8 @@ export async function POST(request: NextRequest) {
     const transporter = nodemailer.createTransport({
       service: "gmail",
       auth: { user: gmailUser, pass: gmailPass },
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
     });
 
     const safeName = escapeHtml(name);
@@ -109,11 +202,15 @@ export async function POST(request: NextRequest) {
       `,
     });
 
-    return NextResponse.json(
-      { success: true, message: "Message delivered successfully" },
-      { status: 200, headers: corsHeaders },
+    logSecurityEvent("contact_accepted", ipHash);
+    return ok(corsHeaders);
+  } catch (error) {
+    const rawMessage = error instanceof Error ? `${error.name}: ${error.message}` : "unknown";
+    logSecurityEvent(
+      "contact_error",
+      ipHash,
+      rawMessage.replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, "[redacted]"),
     );
-  } catch {
     return NextResponse.json(
       { success: false, message: "Internal server error" },
       { status: 500, headers: corsHeaders },

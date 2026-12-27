@@ -21,7 +21,7 @@ const requiredFiles = [
   ".opencode/rules/design-patterns.md",
   ".opencode/rules/build-methodology.md",
   ".opencode/rules/context-continuity.md",
-  ".opencode/extensions/graphify.js",
+  ".opencode/plugins/graphify.js",
   ".opencode/skills/document-coherence/SKILL.md",
   ".opencode/schemas/phase-state.schema.json",
   ".opencode/schemas/confidence.schema.json",
@@ -34,7 +34,7 @@ const requiredFiles = [
   ".opencode/agents/setup-file-generator.md",
   ".opencode/agents/setup-coherence-verifier.md",
   ".opencode/scripts/codegraph-mcp.cmd",
-  ".opencode/scripts/codegraph-mcp.sh"
+  ".opencode/scripts/codegraph-mcp.sh",
 ];
 
 const metricSchemas = [
@@ -47,7 +47,7 @@ const metricSchemas = [
   { pattern: /^design-execution-.*\.json$/i, schema: "design-execution.schema.json" },
   { pattern: /^context-state-.*\.json$/i, schema: "context-state.schema.json" },
   { pattern: /^design-handoff-.*\.json$/i, schema: "design-handoff.schema.json" },
-  { pattern: /^agent-performance\.json$/i, schema: "agent-performance.schema.json" }
+  { pattern: /^agent-performance\.json$/i, schema: "agent-performance.schema.json" },
 ];
 
 const staleReferences = [
@@ -56,7 +56,7 @@ const staleReferences = [
   "old `scube`",
   "PostToolUse Hooks",
   "Every Edit/Write triggers",
-  "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS"
+  "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS",
 ];
 
 // Walk a directory recursively and return files with a given suffix.
@@ -68,7 +68,7 @@ async function listFiles(dirPath, suffix) {
     const fullPath = path.join(dirPath, entry.name);
 
     if (entry.isDirectory()) {
-      files.push(...await listFiles(fullPath, suffix));
+      files.push(...(await listFiles(fullPath, suffix)));
       continue;
     }
 
@@ -104,9 +104,18 @@ async function validateRequiredFiles(failures) {
 }
 
 async function validateCommandContracts(failures) {
-  const buildMethodology = await fs.readFile(path.join(frameworkRoot, "rules", "build-methodology.md"), "utf8");
-  const factorySetup = await fs.readFile(path.join(frameworkRoot, "commands", "factory-setup.md"), "utf8");
-  const planSlice = await fs.readFile(path.join(frameworkRoot, "commands", "plan-slice.md"), "utf8");
+  const buildMethodology = await fs.readFile(
+    path.join(frameworkRoot, "rules", "build-methodology.md"),
+    "utf8",
+  );
+  const factorySetup = await fs.readFile(
+    path.join(frameworkRoot, "commands", "factory-setup.md"),
+    "utf8",
+  );
+  const planSlice = await fs.readFile(
+    path.join(frameworkRoot, "commands", "plan-slice.md"),
+    "utf8",
+  );
 
   if (buildMethodology.includes("/plan-execution")) {
     fail(failures, "build methodology still references /plan-execution");
@@ -142,8 +151,14 @@ async function validateCommandContracts(failures) {
   }
 
   // Contract strings now live in schema definitions
-  const scubeCollector = await fs.readFile(path.join(frameworkRoot, "agents", "setup-scube-collector.md"), "utf8");
-  const modeResolver = await fs.readFile(path.join(frameworkRoot, "agents", "setup-mode-resolver.md"), "utf8");
+  const scubeCollector = await fs.readFile(
+    path.join(frameworkRoot, "agents", "setup-scube-collector.md"),
+    "utf8",
+  );
+  const modeResolver = await fs.readFile(
+    path.join(frameworkRoot, "agents", "setup-mode-resolver.md"),
+    "utf8",
+  );
 
   if (!modeResolver.includes("scube")) {
     fail(failures, "setup-mode-resolver does not advertise scube mode");
@@ -154,11 +169,17 @@ async function validateCommandContracts(failures) {
   }
 
   if (!scubeCollector.includes("Next.js API Routes")) {
-    fail(failures, "setup-scube-collector schema does not include Next.js API Routes as backend option");
+    fail(
+      failures,
+      "setup-scube-collector schema does not include Next.js API Routes as backend option",
+    );
   }
 
   if (!scubeCollector.includes("Router") || !scubeCollector.includes("onditional")) {
-    fail(failures, "setup-scube-collector schema does not define conditional Next.js router follow-up");
+    fail(
+      failures,
+      "setup-scube-collector schema does not define conditional Next.js router follow-up",
+    );
   }
 }
 
@@ -178,7 +199,7 @@ async function validateContextContinuity(failures) {
     "next_required_action",
     "approved_artifacts",
     "last_completed_step",
-    "blockers"
+    "blockers",
   ];
 
   for (const field of requiredCursorFields) {
@@ -191,7 +212,19 @@ async function validateContextContinuity(failures) {
     }
   }
 
-  const phaseCommands = ["plan-brief", "slice", "plan-slice", "build", "harden", "ship", "design-brief", "design-slice", "design-plan-slice", "design-build", "design-verify"];
+  const phaseCommands = [
+    "plan-brief",
+    "slice",
+    "plan-slice",
+    "build",
+    "harden",
+    "ship",
+    "design-brief",
+    "design-slice",
+    "design-plan-slice",
+    "design-build",
+    "design-verify",
+  ];
 
   for (const commandName of phaseCommands) {
     const filePath = path.join(frameworkRoot, "commands", `${commandName}.md`);
@@ -201,7 +234,10 @@ async function validateContextContinuity(failures) {
       fail(failures, `${path.relative(repoRoot, filePath)} missing Restore Context pre-flight`);
     }
 
-    if (!content.includes("phase-state-{jira-key}.json") && !content.includes("phase-state-{ticket-id}.json")) {
+    if (
+      !content.includes("phase-state-{jira-key}.json") &&
+      !content.includes("phase-state-{ticket-id}.json")
+    ) {
       fail(failures, `${path.relative(repoRoot, filePath)} does not reference phase-state cursor`);
     }
   }
@@ -212,14 +248,24 @@ async function validateContextContinuity(failures) {
     fail(failures, "harden command does not require Context Packet for dispatched agents");
   }
 
-  const plugin = await fs.readFile(path.join(frameworkRoot, "extensions", "graphify.js"), "utf8");
+  const plugin = await fs.readFile(path.join(frameworkRoot, "plugins", "graphify.js"), "utf8");
 
-  if (!plugin.includes("experimental.session.compacting")) {
+  if (!plugin.includes('"compaction"')) {
     fail(failures, "graphify plugin does not inject context continuity during compaction");
   }
 
-  if (!config.plugin?.some((entry) => String(entry).includes(".opencode/extensions/graphify.js"))) {
-    fail(failures, "graphify plugin is not explicitly configured in opencode.json");
+  // Local plugin files are auto-discovered from .opencode/plugins/. Entries in
+  // the config plugin list are resolved as npm package specs, so a local path
+  // there fails with NpmInstallFailedError on every load.
+  const localPluginEntries = (config.plugins ?? []).filter((entry) =>
+    String(entry).startsWith("."),
+  );
+
+  if (localPluginEntries.length > 0) {
+    fail(
+      failures,
+      `local plugin paths in opencode.json fail to load (treated as npm specs): ${localPluginEntries.join(", ")} — keep local plugins in .opencode/plugins/`,
+    );
   }
 }
 
@@ -251,7 +297,10 @@ async function validateMetrics(failures) {
     }
 
     if (!schemaCache.has(schemaMatch.schema)) {
-      schemaCache.set(schemaMatch.schema, await readJson(path.join(schemasRoot, schemaMatch.schema)));
+      schemaCache.set(
+        schemaMatch.schema,
+        await readJson(path.join(schemasRoot, schemaMatch.schema)),
+      );
     }
 
     try {
@@ -270,18 +319,33 @@ async function validateMetrics(failures) {
 }
 
 async function validateDesignContracts(failures) {
-  const designCommands = ["design-brief", "design-slice", "design-plan-slice", "design-build", "design-verify"];
+  const designCommands = [
+    "design-brief",
+    "design-slice",
+    "design-plan-slice",
+    "design-build",
+    "design-verify",
+  ];
 
   for (const commandName of designCommands) {
     const filePath = path.join(frameworkRoot, "commands", `${commandName}.md`);
     const content = await fs.readFile(filePath, "utf8");
 
-    if (!content.includes("## Output") && !content.includes("## Output Location") && !content.includes("## Record Outcome") && !content.includes("## Post-Verification: Record Outcome")) {
+    if (
+      !content.includes("## Output") &&
+      !content.includes("## Output Location") &&
+      !content.includes("## Record Outcome") &&
+      !content.includes("## Post-Verification: Record Outcome")
+    ) {
       fail(failures, `${commandName}.md missing output location documentation`);
     }
   }
 
-  const designSchemas = ["design-verification.schema.json", "design-execution.schema.json", "design-handoff.schema.json"];
+  const designSchemas = [
+    "design-verification.schema.json",
+    "design-execution.schema.json",
+    "design-handoff.schema.json",
+  ];
 
   for (const schemaName of designSchemas) {
     try {
@@ -291,9 +355,15 @@ async function validateDesignContracts(failures) {
     }
   }
 
-  const designVerify = await fs.readFile(path.join(frameworkRoot, "commands", "design-verify.md"), "utf8");
+  const designVerify = await fs.readFile(
+    path.join(frameworkRoot, "commands", "design-verify.md"),
+    "utf8",
+  );
   const buildMd = await fs.readFile(path.join(frameworkRoot, "commands", "build.md"), "utf8");
-  const planBrief = await fs.readFile(path.join(frameworkRoot, "commands", "plan-brief.md"), "utf8");
+  const planBrief = await fs.readFile(
+    path.join(frameworkRoot, "commands", "plan-brief.md"),
+    "utf8",
+  );
 
   if (!designVerify.includes("design-handoff")) {
     fail(failures, "design-verify does not produce design-handoff metric");

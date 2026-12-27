@@ -27,7 +27,7 @@
     "plan": { "temperature": 0.1 },
     "explore": { "temperature": 0.2 },
     "general": { "temperature": 0.4 },
-    "scout": { "temperature": 0.2,"hidden": true }
+    "scout": { "temperature": 0.2, "hidden": true }
   },
   "permission": {
     "bash": {
@@ -91,76 +91,86 @@
   },
   "lsp": true,
   "formatter": true,
-  "plugin": [
-    ".opencode/extensions/graphify.js",
-    "@ephemushroom/opencode-claude-mem",
-    ".opencode/plugins/tracing.ts",
-    ".opencode/plugins/error-recovery.ts",
-    ".opencode/plugins/shared-state.ts",
-    ".opencode/plugins/metrics-tracker.ts",
-    ".opencode/plugins/agent-conversation.ts"
-  ],
+  "plugins": ["@ephemushroom/opencode-claude-mem"],
   "subagent_depth": 2,
   "mcp": {
-    "codegraph": {
-      "type": "local",
-      "command": [".opencode/scripts/codegraph-mcp.cmd"],
-      "enabled": true
-    },
-    "imugi": {
-      "type": "local",
-      "command": ["npx", "-y", "imugi-ai", "mcp"],
-      "environment": {
-        "FIGMA_TOKEN": "{env:FIGMA_TOKEN}"
+    "servers": {
+      "codegraph": {
+        "type": "local",
+        "command": [".opencode/scripts/codegraph-mcp.cmd"]
       },
-      "timeout": 60000,
-      "enabled": true
-    },
-    "gh_grep": {
-      "type": "remote",
-      "url": "https://mcp.grep.app",
-      "timeout": 30000,
-      "enabled": true
-    },
-    "context7": {
-      "type": "local",
-      "command": ["npx", "-y", "@upstash/context7-mcp@2.1.7"],
-      "environment": {
-        "CONTEXT7_API_KEY": "{env:CONTEXT7_API_KEY}"
+      "imugi": {
+        "type": "local",
+        "command": ["npx", "-y", "imugi-ai", "mcp"],
+        "environment": {
+          "FIGMA_TOKEN": "{env:FIGMA_TOKEN}"
+        },
+        "timeout": {
+          "startup": 60000,
+          "catalog": 60000
+        }
       },
-      "timeout": 30000,
-      "enabled": true
-    },
-    "figma": {
-      "type": "remote",
-      "url": "https://mcp.figma.com/mcp",
-      "timeout": 30000,
-      "enabled": true,
-      "oauth": {}
-    },
-    "playwright": {
-      "type": "local",
-      "command": ["npx", "-y", "@playwright/mcp@latest"],
-      "timeout": 30000,
-      "enabled": true
-    },
-    "sequential-thinking": {
-      "type": "local",
-      "command": ["npx", "-y", "@modelcontextprotocol/server-sequential-thinking"],
-      "timeout": 30000,
-      "enabled": true
-    },
-    "deepwiki": {
-      "type": "remote",
-      "url": "https://mcp.deepwiki.com/mcp",
-      "timeout": 30000,
-      "enabled": true
-    },
-    "semgrep": {
-      "type": "local",
-      "command": ["semgrep", "mcp"],
-      "timeout": 30000,
-      "enabled": false
+      "gh_grep": {
+        "type": "remote",
+        "url": "https://mcp.grep.app",
+        "timeout": {
+          "startup": 30000,
+          "catalog": 30000
+        }
+      },
+      "context7": {
+        "type": "local",
+        "command": ["npx", "-y", "@upstash/context7-mcp@2.1.7"],
+        "environment": {
+          "CONTEXT7_API_KEY": "{env:CONTEXT7_API_KEY}"
+        },
+        "timeout": {
+          "startup": 30000,
+          "catalog": 30000
+        }
+      },
+      "figma": {
+        "type": "remote",
+        "url": "https://mcp.figma.com/mcp",
+        "timeout": {
+          "startup": 30000,
+          "catalog": 30000
+        },
+        "oauth": {}
+      },
+      "playwright": {
+        "type": "local",
+        "command": ["npx", "-y", "@playwright/mcp@latest"],
+        "timeout": {
+          "startup": 30000,
+          "catalog": 30000
+        }
+      },
+      "sequential-thinking": {
+        "type": "local",
+        "command": ["npx", "-y", "@modelcontextprotocol/server-sequential-thinking"],
+        "timeout": {
+          "startup": 30000,
+          "catalog": 30000
+        }
+      },
+      "deepwiki": {
+        "type": "remote",
+        "url": "https://mcp.deepwiki.com/mcp",
+        "timeout": {
+          "startup": 30000,
+          "catalog": 30000
+        }
+      },
+      "semgrep": {
+        "type": "local",
+        "command": ["semgrep", "mcp"],
+        "timeout": {
+          "startup": 30000,
+          "catalog": 30000
+        },
+        "disabled": true
+      }
     }
   }
 }

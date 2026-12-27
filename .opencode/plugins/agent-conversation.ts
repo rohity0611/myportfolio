@@ -1,109 +1,125 @@
-import type { Plugin } from "@opencode-ai/plugin"
-import { writeFileSync, readFileSync, existsSync, mkdirSync } from "fs"
-import { join } from "path"
+import { Plugin } from "@opencode/plugin";
+import { writeFileSync, readFileSync, existsSync, mkdirSync } from "fs";
+import { join } from "path";
 
 interface ConversationTurn {
-  from: string
-  to: string
-  prompt: string
-  response: string
-  timestamp: string
+  from: string;
+  to: string;
+  prompt: string;
+  response: string;
+  timestamp: string;
 }
 
 interface Conversation {
-  id: string
-  turns: ConversationTurn[]
-  created: string
-  max_turns: number
+  id: string;
+  turns: ConversationTurn[];
+  created: string;
+  max_turns: number;
+}
+
+interface TaskInput {
+  conversation_id?: string;
+  prompt?: string;
+  agent?: string;
 }
 
 function ensureDir(dir: string): void {
   if (!existsSync(dir)) {
-    mkdirSync(dir, { recursive: true })
+    mkdirSync(dir, { recursive: true });
   }
 }
 
 function readJSON<T>(filePath: string, defaultVal: T): T {
   try {
     if (existsSync(filePath)) {
-      return JSON.parse(readFileSync(filePath, "utf-8"))
+      return JSON.parse(readFileSync(filePath, "utf-8"));
     }
   } catch {}
-  return defaultVal
+  return defaultVal;
 }
 
 function writeJSON(filePath: string, data: any): void {
-  writeFileSync(filePath, JSON.stringify(data, null, 2))
+  writeFileSync(filePath, JSON.stringify(data, null, 2));
 }
 
-// Plugin for agent-to-agent conversations
-// Stores conversation history and injects into task calls
-export const AgentConversationPlugin: Plugin = async ({ project, client, $, directory, worktree }) => {
-  const conversationsDir = join(worktree || directory, ".opencode", "shared-state", "conversations")
-  ensureDir(conversationsDir)
+const DEFAULT_MAX_TURNS = 5;
 
-  const DEFAULT_MAX_TURNS = 5
+// Coordination plugin: stores agent-to-agent conversation history in
+// .opencode/shared-state/conversations/ and injects it into task tool calls.
+// V2 port: V1 mutated output.args / set output.error; V2 mutates event.input
+// and throws from execute.before to reject the tool call.
+export default Plugin.define({
+  id: "agent-conversation",
+  async setup(ctx) {
+    const conversationsDir = join(
+      ctx.location.directory || process.cwd(),
+      ".opencode",
+      "shared-state",
+      "conversations",
+    );
+    ensureDir(conversationsDir);
 
-  return {
-    "tool.execute.before": async (input, output) => {
-      // Intercept task tool calls to inject conversation history
-      if (input.tool === "task" && output?.args?.conversation_id) {
-        const conversationId = output.args.conversation_id
-        const conversationFile = join(conversationsDir, `${conversationId}.json`)
-        
-        const conversation = readJSON<Conversation>(conversationFile, {
-          id: conversationId,
-          turns: [],
-          created: new Date().toISOString(),
-          max_turns: DEFAULT_MAX_TURNS
-        })
+    const loadConversation = (conversationId: string): Conversation =>
+      readJSON<Conversation>(join(conversationsDir, `${conversationId}.json`), {
+        id: conversationId,
+        turns: [],
+        created: new Date().toISOString(),
+        max_turns: DEFAULT_MAX_TURNS,
+      });
 
-        // Check max turns
-        if (conversation.turns.length >= conversation.max_turns) {
-          output.error = `Conversation ${conversationId} exceeded max turns (${conversation.max_turns}). Start a new conversation.`
-          return
-        }
+    // Intercept task tool calls to inject conversation history.
+    await ctx.tool.hook("execute.before", (event) => {
+      if (event.tool !== "task") return;
 
-        // Inject conversation history into prompt
-        if (conversation.turns.length > 0) {
-          const history = conversation.turns.map((turn, i) => 
-            `Turn ${i + 1}: ${turn.from} → ${turn.to}\nPrompt: ${turn.prompt}\nResponse: ${turn.response}`
-          ).join("\n\n")
-          
-          const originalPrompt = output.args.prompt
-          output.args.prompt = `## Conversation History (Turn ${conversation.turns.length + 1} of ${conversation.max_turns})\n\n${history}\n\n---\n\n## Current Request\n\n${originalPrompt}`
-        }
+      const input = event.input as TaskInput | undefined;
+      if (!input?.conversation_id) return;
+
+      const conversationId = input.conversation_id;
+      const conversation = loadConversation(conversationId);
+
+      // Check max turns: reject the tool call the same way V1 set output.error.
+      if (conversation.turns.length >= conversation.max_turns) {
+        throw new Error(
+          `Conversation ${conversationId} exceeded max turns (${conversation.max_turns}). Start a new conversation.`,
+        );
       }
-    },
 
-    "tool.execute.after": async (input, output) => {
-      // Store conversation turn after task completes
-      if (input.tool === "task" && output?.args?.conversation_id && output?.result) {
-        const conversationId = output.args.conversation_id
-        const conversationFile = join(conversationsDir, `${conversationId}.json`)
-        
-        const conversation = readJSON<Conversation>(conversationFile, {
-          id: conversationId,
-          turns: [],
-          created: new Date().toISOString(),
-          max_turns: DEFAULT_MAX_TURNS
-        })
+      // Inject conversation history into prompt.
+      if (conversation.turns.length > 0) {
+        const history = conversation.turns
+          .map(
+            (turn, i) =>
+              `Turn ${i + 1}: ${turn.from} → ${turn.to}\nPrompt: ${turn.prompt}\nResponse: ${turn.response}`,
+          )
+          .join("\n\n");
 
-        // Extract agent names from task args
-        const fromAgent = "system"
-        const toAgent = output.args.agent || "unknown"
-
-        // Add turn
-        conversation.turns.push({
-          from: fromAgent,
-          to: toAgent,
-          prompt: output.args.prompt || "",
-          response: typeof output.result === "string" ? output.result : JSON.stringify(output.result),
-          timestamp: new Date().toISOString()
-        })
-
-        writeJSON(conversationFile, conversation)
+        const originalPrompt = input.prompt;
+        input.prompt = `## Conversation History (Turn ${conversation.turns.length + 1} of ${conversation.max_turns})\n\n${history}\n\n---\n\n## Current Request\n\n${originalPrompt}`;
       }
-    }
-  }
-}
+    });
+
+    // Store conversation turn after task completes.
+    await ctx.tool.hook("execute.after", (event) => {
+      if (event.tool !== "task" || event.status !== "completed") return;
+
+      const input = event.input as TaskInput | undefined;
+      if (!input?.conversation_id) return;
+
+      const conversationId = input.conversation_id;
+      const conversation = loadConversation(conversationId);
+
+      const fromAgent = "system";
+      const toAgent = input.agent || "unknown";
+
+      conversation.turns.push({
+        from: fromAgent,
+        to: toAgent,
+        prompt: input.prompt || "",
+        response: JSON.stringify(event.result),
+        timestamp: new Date().toISOString(),
+      });
+
+      writeJSON(join(conversationsDir, `${conversationId}.json`), conversation);
+    });
+  },
+});

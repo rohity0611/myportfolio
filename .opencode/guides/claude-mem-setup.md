@@ -41,10 +41,12 @@ npx claude-mem install --ide opencode
 ```
 
 **This creates:**
+
 - `~/.claude-mem/` directory with `settings.json`, `start.bat`, `stop.bat`, `cmem-up.cmd`, `cmem-down.cmd`
 - `~/.claude/plugins/marketplaces/thedotmack/` with the plugin and worker service
 
 **Verify installation:**
+
 ```bash
 ls ~/.claude-mem/settings.json
 ls ~/.claude-mem/cmem-up.cmd
@@ -97,6 +99,7 @@ Edit `~/.claude-mem/settings.json` with the following working configuration:
 **API Key:** Get your key from [opencode.ai/zen](https://opencode.ai/zen). Same key used in your `opencode.json` for OpenRouter.
 
 **Key settings to verify:**
+
 - `CLAUDE_MEM_PROVIDER`: `openrouter`
 - `CLAUDE_MEM_OPENROUTER_MODEL`: `deepseek-v4-flash-free`
 - `CLAUDE_MEM_WORKER_PORT`: `37801`
@@ -106,14 +109,11 @@ Edit `~/.claude-mem/settings.json` with the following working configuration:
 
 ## Step 4: Add Plugin to OpenCode
 
-Edit `.opencode/opencode.json` and add `@ephemushroom/opencode-claude-mem` to the `"plugin"` array:
+Edit `.opencode/opencode.json` and add `@ephemushroom/opencode-claude-mem` to the `"plugins"` array (local plugins like `graphify.js` are auto-discovered from `.opencode/plugins/` and must NOT be listed here — config entries are resolved as npm package specs):
 
 ```json
 {
-  "plugin": [
-    ".opencode/extensions/graphify.js",
-    "@ephemushroom/opencode-claude-mem"
-  ]
+  "plugins": ["@ephemushroom/opencode-claude-mem"]
 }
 ```
 
@@ -126,6 +126,7 @@ Edit `.opencode/opencode.json` and add `@ephemushroom/opencode-claude-mem` to th
 ```
 
 This runs `start.bat` which:
+
 1. Waits 3 seconds for any previous process to clear
 2. Starts `worker-service.cjs` on port 37801
 3. Retries health check up to 10 times (2 seconds apart)
@@ -140,8 +141,9 @@ curl http://127.0.0.1:37801/api/health
 ```
 
 **Expected response:**
+
 ```json
-{"status":"ok"}
+{ "status": "ok" }
 ```
 
 If you see `{"status":"ok"}`, the worker is running and ready.
@@ -174,34 +176,35 @@ This runs `stop.bat` which kills the worker process on port 37801 and cleans up 
 
 ## Quick Reference
 
-| Command | Action |
-|---------|--------|
-| `~/.claude-mem/cmem-up.cmd` | Start worker |
-| `~/.claude-mem/cmem-down.cmd` | Stop worker |
-| `curl http://127.0.0.1:37801/api/health` | Check health |
-| `netstat -ano \| findstr :37801` | Check port 37801 is in use |
+| Command                                  | Action                     |
+| ---------------------------------------- | -------------------------- |
+| `~/.claude-mem/cmem-up.cmd`              | Start worker               |
+| `~/.claude-mem/cmem-down.cmd`            | Stop worker                |
+| `curl http://127.0.0.1:37801/api/health` | Check health               |
+| `netstat -ano \| findstr :37801`         | Check port 37801 is in use |
 
 ---
 
 ## File Locations
 
-| File | Path | Purpose |
-|------|------|---------|
-| settings.json | `~/.claude-mem/settings.json` | Worker configuration |
-| start.bat | `~/.claude-mem/start.bat` | Worker starter (called by cmem-up.cmd) |
-| stop.bat | `~/.claude-mem/stop.bat` | Worker stopper (called by cmem-down.cmd) |
-| cmem-up.cmd | `~/.claude-mem/cmem-up.cmd` | User-facing: start worker |
-| cmem-down.cmd | `~/.claude-mem/cmem-down.cmd` | User-facing: stop worker |
-| opencode.json | `.opencode/opencode.json` | Plugin registration (line 79-82) |
-| claude-mem.db | `~/.claude-mem/claude-mem.db` | Memory storage |
-| worker.pid | `~/.claude-mem/worker.pid` | Worker process ID |
-| logs | `~/.claude-mem/logs/` | Worker logs |
+| File          | Path                          | Purpose                                  |
+| ------------- | ----------------------------- | ---------------------------------------- |
+| settings.json | `~/.claude-mem/settings.json` | Worker configuration                     |
+| start.bat     | `~/.claude-mem/start.bat`     | Worker starter (called by cmem-up.cmd)   |
+| stop.bat      | `~/.claude-mem/stop.bat`      | Worker stopper (called by cmem-down.cmd) |
+| cmem-up.cmd   | `~/.claude-mem/cmem-up.cmd`   | User-facing: start worker                |
+| cmem-down.cmd | `~/.claude-mem/cmem-down.cmd` | User-facing: stop worker                 |
+| opencode.json | `.opencode/opencode.json`     | Plugin registration (line 79-82)         |
+| claude-mem.db | `~/.claude-mem/claude-mem.db` | Memory storage                           |
+| worker.pid    | `~/.claude-mem/worker.pid`    | Worker process ID                        |
+| logs          | `~/.claude-mem/logs/`         | Worker logs                              |
 
 ---
 
 ## Troubleshooting
 
 ### Worker not starting
+
 ```bash
 # Check if port is in use
 netstat -ano | findstr :37801
@@ -214,15 +217,18 @@ taskkill /F /PID <pid>
 ```
 
 ### Plugin not loading in OpenCode
+
 1. Check `opencode.json` has `@ephemushroom/opencode-claude-mem` in plugins
 2. Restart OpenCode twice (once to heal, once to load)
 
 ### Memory not injecting
+
 1. Verify worker is running: `curl http://127.0.0.1:37801/api/health`
 2. Check plugin logs in OpenCode
 3. Verify settings.json has correct port (37801)
 
 ### OpenRouter API errors
+
 1. Verify API key is valid (from opencode.ai/zen)
 2. Check `CLAUDE_MEM_OPENROUTER_BASE_URL` is `https://opencode.ai/zen/v1`
 3. Check model is `deepseek-v4-flash-free`

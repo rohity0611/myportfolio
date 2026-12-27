@@ -1,10 +1,12 @@
 "use client";
 
 import { useCursor } from "@/hooks/useCursorContext";
+import { siteUrl } from "@/lib/site";
 
 const links = [
   { label: "GitHub", href: "https://github.com/rohity0611" },
   { label: "LinkedIn", href: "https://www.linkedin.com/in/rohit-yadav-6560a117/" },
+  { label: "Portfolio", href: siteUrl },
   { label: "Email", href: "mailto:yadavrohit0660@gmail.com" },
 ];
 
@@ -36,7 +38,7 @@ export default function FooterSection() {
               </a>
             ))}
             <a
-              href="/certificates/Rohit-Yadav-CV.pdf"
+              href="/resume"
               target="_blank"
               rel="noopener noreferrer"
               className="font-mono text-[11px] tracking-[0.1em] text-[var(--accent)] hover:opacity-80 transition-opacity cursor-none whitespace-nowrap"

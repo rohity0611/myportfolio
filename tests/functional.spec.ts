@@ -6,13 +6,19 @@ test.describe("Resume", () => {
     await page.goto("/");
     const resumeLink = page.getByRole("link", { name: "RESUME" }).first();
     await expect(resumeLink).toBeVisible();
-    await expect(resumeLink).toHaveAttribute("href", "/certificates/Rohit-Yadav-CV.pdf");
+    await expect(resumeLink).toHaveAttribute("href", "/resume");
   });
 
-  test("resume PDF is accessible", async ({ request }) => {
-    const response = await request.get("/certificates/Rohit-Yadav-CV.pdf");
+  test("resume PDF is view-only via /resume", async ({ request }) => {
+    const response = await request.get("/resume");
     expect(response.status()).toBe(200);
     expect(response.headers()["content-type"]).toContain("pdf");
+    expect(response.headers()["content-disposition"]).toContain("inline");
+  });
+
+  test("raw CV file is not publicly accessible", async ({ request }) => {
+    const response = await request.get("/certificates/Rohit-Yadav-CV.pdf");
+    expect(response.status()).toBe(404);
   });
 });
 

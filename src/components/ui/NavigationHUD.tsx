@@ -105,7 +105,7 @@ export default function NavigationHUD() {
           {/* RIGHT: Controls */}
           <div className="flex items-center gap-2 pointer-events-auto justify-self-end">
             <a
-              href="/certificates/Rohit-Yadav-CV.pdf"
+              href="/resume"
               target="_blank"
               rel="noopener noreferrer"
               className="hidden md:inline-flex px-4 py-1.5 rounded-full border border-[rgba(var(--accent-rgb),0.3)] font-mono text-[11px] tracking-[0.12em] text-[var(--accent)] hover:bg-[rgba(var(--accent-rgb),0.1)] transition-colors cursor-none whitespace-nowrap"
@@ -215,7 +215,7 @@ export default function NavigationHUD() {
 
             <div className="px-6 pb-6">
               <a
-                href="/certificates/Rohit-Yadav-CV.pdf"
+                href="/resume"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="block w-full text-center px-4 py-3 rounded-full border border-[rgba(var(--accent-rgb),0.3)] font-mono text-xs tracking-[0.15em] text-[var(--accent)] hover:bg-[rgba(var(--accent-rgb),0.1)] transition-colors cursor-none"
